@@ -130,10 +130,12 @@ function draw() {
   tracks(); parameters(); metadata(); arrange(); posterPanel(); caption(); schedule();
 }
 function control(p,k,label,input) {
+  label.dataset.key=k;
   input.oninput=()=>{
     if(input.type==="number"){if(input.value==="" || !input.validity.valid)return;p[k]=Number(input.value);}
     else p[k]=input.value;
-    if(k==="rows" || k==="cols")posterSlots();
+    if(k==="rows" || k==="cols"){posterSlots();layoutChoice();}
+    if(dependent.includes(k))showDependent();
     if(fonts.includes(k))fontPanel();
     caption();changed();};
   label.append(input); return label;
@@ -168,14 +170,50 @@ function posterPanel() {
     Object.assign(input,{type:"color",value:p[k]});
     boxes[grp].append(control(p,k,label,input));
   }
-  posterSlots(); fontPanel();
+  const label=el("label"),input=el("select"); label.textContent="歌曲数量与排列"; label.className="wide"; input.id="layoutChoice";
+  input.onchange=()=>{if(!input.value)return; const [c,r]=input.value.split("x").map(Number); p.cols=c; p.rows=r; posterPanel(); caption(); changed();};
+  label.append(input); boxes.page.prepend(label);
+  posterSlots(); fontPanel(); layoutChoice(); showDependent();
 }
+// Common composite counts and every way to split them into 2-6 columns.
+const COUNTS=[4,6,8,9,10,12,14,15,16,18,20,21,24,25,27,28,30,32,35,36,40];
+function layoutChoice() {
+  const p=state.cfg.poster,input=$("layoutChoice"); if(!input) return;
+  const n=p.order.length,opts=[option("","当前："+p.cols+" 列 × "+p.rows+" 行，共 "+p.cols*p.rows+" 格（现有 "+n+" 首）")];
+  for(const total of COUNTS) for(let c=2;c<=6;c++) {
+    const r=total/c; if(!Number.isInteger(r) || r<2 || r>20) continue;
+    opts.push(option(c+"x"+r,total+" 首 · "+c+" 列 × "+r+" 行"+(total===n?"（正好）":total<n?"（放不下）":"")));
+  }
+  input.replaceChildren(...opts);
+  const hit=[...input.options].find(o=>o.value===p.cols+"x"+p.rows);
+  input.value=hit?hit.value:"";
+  for(const o of input.options) if(o.value && Number(o.value.split("x").reduce((a,b)=>a*b))<n) o.disabled=true;
+}
+const dependent=["page_shape","heading_pos","heading_dir"];
+function showDependent() {
+  const p=state.cfg.poster,side=p.heading_pos==="left" || p.heading_pos==="right";
+  const field=k=>document.querySelector('[data-key="'+k+'"]');
+  const show=(k,on)=>{const f=field(k); if(f) f.hidden=!on;};
+  show("page_ratio",p.page_shape==="custom");
+  show("heading_dir",side); show("heading_width",side);
+  const ratio=field("ratio"); if(ratio){ratio.querySelector("input").disabled=p.page_shape!=="free"; ratio.title=p.page_shape==="free"?"":"已由整体比例决定";}
+}
+const SHAPES={"9:16":9/16,"2:3":2/3,"3:4":3/4,"4:5":4/5,"1:1":1,"a4":1/Math.SQRT2};
 function posterSize(p) {
+  // Mirrors poster_frame() in library.py.
   const s=p.width/2880,m=Math.round(p.margin*s),t=(p.heading||"").trim(),u=(p.subheading||"").trim();
+  const side=p.heading_pos==="left" || p.heading_pos==="right";
   let band=0;
-  if(t||u) band=Math.round(s*(2*p.heading_pad+(t?p.heading_size*1.2:0)+(u?p.subheading_size*1.4:0)+(t&&u?p.heading_size*.2:0)));
-  const gw=p.width-2*m;
-  return [p.width,2*m+band+Math.round(gw/p.cols/p.ratio*p.rows)];
+  if(t||u) {
+    if(!side) band=Math.round(s*(2*p.heading_pad+(t?p.heading_size*1.2:0)+(u?p.subheading_size*1.4:0)+(t&&u?p.heading_size*.2:0)));
+    else if(p.heading_width) band=Math.round(p.heading_width*s);
+    else if(p.heading_dir==="vertical") band=Math.round(s*(2*p.heading_pad+(t?p.heading_size:0)+(u?p.subheading_size:0)+(t&&u?p.heading_size*.35:0)));
+    else band=Math.round(p.width*.25);
+  }
+  const aspect=p.page_shape==="free"?null:p.page_shape==="custom"?p.page_ratio:SHAPES[p.page_shape];
+  if(aspect) return [p.width,Math.round(p.width/aspect)];
+  const gw=p.width-2*m-(side?band:0);
+  return [p.width,2*m+(side?0:band)+Math.round(gw/p.cols/p.ratio*p.rows)];
 }
 const fonts=["title","credits","date","body"];
 let fontKey=null;

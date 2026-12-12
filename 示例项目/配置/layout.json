@@ -100,6 +100,10 @@
       "雨落之前"
     ],
     "songs": {},
-    "auto_add": true
+    "auto_add": true,
+    "page_ratio": 0.75,
+    "heading_width": 0,
+    "heading_dir": "horizontal",
+    "page_shape": "free"
   }
 }

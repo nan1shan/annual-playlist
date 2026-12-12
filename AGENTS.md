@@ -80,15 +80,19 @@ PY playlist.py [--root 文件夹]
 | 字段 | 含义 | 范围或取值，默认值 |
 |---|---|---|
 | `heading` / `subheading` | 标题 / 副标题，空字符串表示不显示 | 最多 60 / 120 字 |
-| `heading_pos` | 标题位置 | `top`（默认） / `bottom` |
-| `heading_align` | 标题对齐 | `left` / `center`（默认） / `right` |
+| `heading_pos` | 标题位置 | `top`（默认） / `bottom` / `left` / `right` |
+| `heading_align` | 标题对齐；标题在左右时表示靠上 / 居中 / 靠下 | `left` / `center`（默认） / `right` |
+| `heading_dir` | 标题在左右时的文字方向 | `horizontal`（默认） / `vertical`（竖排） |
+| `heading_width` | 左右标题区宽度，0 表示自动 | 0–1600，默认 0 |
 | `heading_size` / `subheading_size` | 标题 / 副标题字号 | 40–320，默认 150 / 20–180，默认 64 |
-| `heading_pad` | 标题区上下留白 | 0–400，默认 90 |
+| `heading_pad` | 标题区留白 | 0–400，默认 90 |
 | `heading_color` | 标题颜色 | `#RRGGBB`，默认 `#26262a` |
 | `bg` | 背景色，包括标题区、格间距和外边距 | `#RRGGBB`，默认 `#e6e3dc` |
 | `width` | 画布宽度，单位像素 | 1080–5760，默认 2880 |
-| `cols` / `rows` | 列数 / 行数，格数必须不少于歌数 | 1–6 / 1–20，默认 2 / 5 |
-| `ratio` | 每格的宽高比 | 0.65–3，默认 1.667 |
+| `cols` / `rows` | 列数 / 行数，格数必须不少于歌数；多出的格子留空 | 1–6 / 1–20，默认 2 / 5 |
+| `page_shape` | 整体比例；不是 `free` 时，画布高度固定，`ratio` 不再起作用 | `free`（默认） / `9:16` / `2:3` / `3:4` / `4:5` / `1:1` / `a4` / `custom` |
+| `page_ratio` | `page_shape` 为 `custom` 时的整体宽高比（宽 ÷ 高） | 0.3–3，默认 0.75 |
+| `ratio` | 每格的宽高比（`page_shape` 为 `free` 时） | 0.65–3，默认 1.667 |
 | `gap` / `margin` / `radius` | 格间距 / 外边距 / 圆角 | 0–120 / 0–400 / 0–160 |
 | `cover` / `text_gap` | 封面边长 / 封面与文字的间距 | 180–600 / 8–100 |
 | `cover_side` | 封面位置 | `left` / `right` |
@@ -103,7 +107,7 @@ PY playlist.py [--root 文件夹]
 - 字号以 1440 像素宽的格子为基准，格子变窄会按比例缩小。
 - 页面尺寸以 2880 像素宽的画布为基准。
 - 深色背景时，把 `heading_color` 设成浅色，例如 `#f4efe6`。
-- 评语太长放不下时，按顺序尝试：降低 `ratio`（让格子更高）、减小 `cover` 或 `body`、减少 `cols`。
+- 评语太长放不下时，按顺序尝试：降低 `ratio`（让格子更高；固定了 `page_shape` 时改用更高的整体比例）、减小 `cover` 或 `body`、减少 `cols`。
 
 ## 8. 回复用户
 

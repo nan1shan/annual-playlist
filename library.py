@@ -43,16 +43,21 @@ POSTER_FIELDS = {
     "cols": ("列数",2,1,6,1,"page"), "rows": ("行数",5,1,20,1,"page"),
     "ratio": ("格子宽高比",5/3,.65,3,.01,"page"), "gap": ("格间距",8,0,120,1,"page"),
     "margin": ("外边距",0,0,400,1,"page"), "radius": ("格子圆角",0,0,160,1,"page"),
+    "page_ratio": ("自定义整体宽高比",.75,.3,3,.01,"page"),
     "heading_size": ("标题字号",150,40,320,1,"heading"), "subheading_size": ("副标题字号",64,20,180,1,"heading"),
     "heading_pad": ("标题区留白",90,0,400,1,"heading"),
+    "heading_width": ("左右标题区宽度（0 为自动）",0,0,1600,1,"heading"),
     "cover": ("封面边长",348,180,600,1,"cell"), "text_gap": ("图文间距",30,8,100,1,"cell"),
     "title": ("歌名字号",92,36,130,1,"cell"), "credits": ("歌手与专辑字号",54,30,80,1,"cell"),
     "date": ("日期字号",48,28,72,1,"cell"), "body": ("评语字号",74,36,100,1,"cell"),
 }
 POSTER_TEXTS = {"heading":("标题","",60), "subheading":("副标题","",120)}
 POSTER_CHOICES = {
-    "heading_pos": ("标题位置",{"top":"顶部","bottom":"底部"},"top","heading"),
-    "heading_align": ("标题对齐",{"left":"左对齐","center":"居中","right":"右对齐"},"center","heading"),
+    "heading_pos": ("标题位置",{"top":"顶部","bottom":"底部","left":"左侧","right":"右侧"},"top","heading"),
+    "heading_align": ("标题对齐（左右时为上 / 中 / 下）",{"left":"左对齐","center":"居中","right":"右对齐"},"center","heading"),
+    "heading_dir": ("文字方向",{"horizontal":"横排","vertical":"竖排（标题在左右时）"},"horizontal","heading"),
+    "page_shape": ("整体比例",{"free":"自由（由格子宽高比决定）","9:16":"9:16 手机全屏","2:3":"2:3","3:4":"3:4","4:5":"4:5",
+                             "1:1":"1:1 正方形","a4":"A4 竖版","custom":"自定义宽高比"},"free","page"),
     "cover_side": ("封面位置",{"left":"封面在左","right":"封面在右"},"left","cell"),
     "valign": ("纵向位置",{"top":"靠上","middle":"居中","bottom":"靠下"},"middle","cell"),
     "align": ("文字对齐",{"left":"左对齐","center":"居中","right":"右对齐"},"left","cell"),
@@ -66,29 +71,62 @@ def poster_defaults():
             | {k:v[2] for k,v in POSTER_CHOICES.items()} | {k:v[1] for k,v in POSTER_COLORS.items()}
             | {"mode":"poster","order":[],"songs":{},"auto_add":True})
 
-def heading_height(p):
-    """Height of the title band in output pixels; 0 when there is no title."""
+PAGE_SHAPES = {"9:16":9/16,"2:3":2/3,"3:4":3/4,"4:5":4/5,"1:1":1,"a4":1/2**.5}
+
+def page_aspect(p):
+    """Fixed width/height of the whole poster, or None when the cells decide the height."""
+    shape=p["page_shape"]
+    return None if shape=="free" else p["page_ratio"] if shape=="custom" else PAGE_SHAPES[shape]
+
+def heading_side(p):
+    return p["heading_pos"] in ("left","right")
+
+def heading_extent(p):
+    """Thickness of the title band in output pixels (height at top/bottom, width at left/right); 0 without a title."""
     s=p["width"]/2880
     has_title,has_sub=bool(p["heading"].strip()),bool(p["subheading"].strip())
     if not (has_title or has_sub):
         return 0
-    text=(p["heading_size"]*1.2 if has_title else 0)+(p["subheading_size"]*1.4 if has_sub else 0)
-    text+=p["heading_size"]*.2 if has_title and has_sub else 0
-    return round(s*(2*p["heading_pad"]+text))
+    if not heading_side(p):
+        text=(p["heading_size"]*1.2 if has_title else 0)+(p["subheading_size"]*1.4 if has_sub else 0)
+        text+=p["heading_size"]*.2 if has_title and has_sub else 0
+        return round(s*(2*p["heading_pad"]+text))
+    if p["heading_width"]:
+        return round(p["heading_width"]*s)
+    if p["heading_dir"]=="vertical":
+        text=(p["heading_size"] if has_title else 0)+(p["subheading_size"] if has_sub else 0)
+        text+=p["heading_size"]*.35 if has_title and has_sub else 0
+        return round(s*(2*p["heading_pad"]+text))
+    return round(p["width"]*.25)
 
 def poster_frame(p):
-    """Outer margin, title band height and the grid box (x, y, width, height)."""
+    """Outer margin, title band thickness, grid box (x, y, width, height) and total height."""
     s=p["width"]/2880
     m=round(p["margin"]*s)
-    band=heading_height(p)
-    gw=p["width"]-2*m
-    gh=round(gw/p["cols"]/p["ratio"]*p["rows"])
+    band=heading_extent(p)
+    side=heading_side(p)
+    gw=p["width"]-2*m-(band if side else 0)
+    aspect=page_aspect(p)
+    if aspect:
+        total=round(p["width"]/aspect)
+        gh=total-2*m-(0 if side else band)
+    else:
+        gh=round(gw/p["cols"]/p["ratio"]*p["rows"])
+        total=2*m+gh+(0 if side else band)
+    gx=m+(band if p["heading_pos"]=="left" else 0)
     gy=m+(band if p["heading_pos"]=="top" else 0)
-    return m,band,(m,gy,gw,gh)
+    return m,band,(gx,gy,gw,gh),total
 
 def poster_size(p):
-    m,band,(_,_,_,gh)=poster_frame(p)
-    return p["width"],2*m+band+gh
+    return p["width"],poster_frame(p)[3]
+
+def cell_ratio(p):
+    """Width/height of one cell as actually drawn."""
+    _,_,(_,_,gw,gh),_=poster_frame(p)
+    gap=p["gap"]*p["width"]/2880
+    w=(gw-(p["cols"]-1)*gap)/p["cols"]
+    h=(gh-(p["rows"]-1)*gap)/p["rows"]
+    return w/h if h>0 else 0
 
 def check_poster(p):
     for k,v in poster_defaults().items():
@@ -125,6 +163,11 @@ def check_poster(p):
         raise ValueError("长图曲目必须唯一")
     if p["mode"]=="poster" and len(keys)>p["cols"]*p["rows"]:
         raise ValueError(f"当前版面只有 {p['cols']*p['rows']} 格，需要容纳 {len(keys)} 首，请增加行列")
+    _,_,(_,_,gw,gh),_=poster_frame(p)
+    if gw<200 or gh<200:
+        raise ValueError("标题区或外边距太大，放不下歌曲格子")
+    if page_aspect(p) and not .3<=cell_ratio(p)<=6:
+        raise ValueError(f"按这个整体比例，每格宽高比会变成 {cell_ratio(p):.2f}，请调整行列数或整体比例")
     if poster_size(p)[1]>20000:
         raise ValueError("画布过高，请减少行数、增加列数或降低画布宽度")
 
