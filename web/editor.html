@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="editor-key" content="{{TOKEN}}"><title>年度歌单编辑器</title><link rel="stylesheet" href="/editor.css"><script defer src="/editor.js"></script></head>
+<body><header><h1><span class="mark" aria-hidden="true">♫</span> 年度歌单</h1><nav><a href="/guide" target="_blank" rel="noopener">使用指南 ↗</a><button id="reload">读取配置</button><button id="save">保存配置</button></nav></header>
+<main class="desk"><aside class="library"><div class="heading"><h2>曲目</h2><span id="count"></span></div><div id="tracks"></div><details open id="importBox"><summary>QQ 音乐导入</summary><textarea id="links" placeholder="粘贴歌曲分享链接，每行一首" aria-label="QQ 音乐分享链接"></textarea><button id="import">导入链接</button></details></aside>
+<section class="stage"><div class="tabs"><button data-view="single" class="active">单图</button><button data-view="0">长图</button><button data-view="1">九宫格</button></div><div id="canvas"><img id="preview" hidden alt="当前版式预览"><div id="empty">在「配置/歌单.txt」写下「歌名 - 歌手」后运行一键生成，或把图片放入「封面」。</div></div><div class="caption"><strong id="caption"></strong><span id="dimensions"></span></div><div class="actions"><button class="primary" id="single">导出当前单图</button><button id="all">批量导出</button><button id="grids">导出九宫格</button></div><output id="status" role="status"></output></section>
+<aside class="inspector"><div class="heading"><h2>编辑</h2><span id="dirty"></span></div>
+<label id="modeBox" hidden>版式<select id="mode"><option value="poster">长图 · 左图右文（可加标题）</option><option value="grid">3 × 3 九宫格 · 单图拼接</option></select></label>
+<section id="posterPanel" hidden><h3>长图预览</h3><select id="detail" aria-label="完整长图或单曲局部"></select>
+<h3>标题</h3><div class="pgrid" data-group="heading"></div>
+<h3>歌曲顺序</h3><p>拖动把手交换位置；× 移出长图（之后新加的封面不再自动加入）。</p><div id="posterSlots"></div><button id="harmonize">按封面色彩排列</button>
+<h3>版面</h3><div class="pgrid" data-group="page"></div>
+<h3>格内排版</h3><div class="pgrid" data-group="cell"></div>
+<h3>单曲字号</h3><p>为某一首单独设置，未改的项目跟随上方字号。</p><select id="fontSong" aria-label="设置字号的歌曲"></select><div id="fontParams" class="pgrid"></div><button id="fontReset">清除本曲字号</button><button class="primary" id="poster">导出高清长图 PNG</button></section>
+<div id="arrange" hidden><h3>九宫格顺序</h3><p>拖动交换位置，或在格内选曲。第 5 格是中心位。</p><div id="slots"></div><label>中心曲目<select id="center"></select></label></div><details open id="squareParams"><summary>版式参数</summary><select id="scope" aria-label="参数范围"><option value="song">当前单曲</option><option value="global">全局默认</option></select><button id="inherit">清除本曲参数，跟随全局</button><div id="params"></div><h3>文字颜色</h3><div id="colors"></div></details><details open><summary>歌曲资料</summary><div id="metadata"></div></details></aside></main></body></html>
