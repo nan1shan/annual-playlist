@@ -4,10 +4,29 @@ import html
 import io
 import json
 import secrets
+import socket
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock, Timer
 from urllib.parse import urlsplit
+class Server(ThreadingHTTPServer):
+    # Without this, Windows lets a second editor bind the same port and requests
+    # land on whichever editor answers first, which then rejects the other's key.
+    allow_reuse_address=False
+    def server_bind(self):
+        if hasattr(socket,"SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
+        super().server_bind()
+
+def open_server(port,handler):
+    """Bind the requested port, or the next free one when another editor already holds it."""
+    for candidate in range(port,port+20):
+        try:
+            return Server(("127.0.0.1",candidate),handler)
+        except OSError:
+            continue
+    return Server(("127.0.0.1",0),handler)
+
 from library import BASE,COLORS,POSTER_TEXTS,POSTER_CHOICES,POSTER_COLORS,COMMENT_DRAFTS,check_comment,write_comment,FIELDS,POSTER_FIELDS,UNKNOWN,check_config,comment,covers,files,project_lock,save
 from poster import colour_order,compose,export_poster
 from music import import_links
@@ -147,7 +166,7 @@ def serve(root,port,no_browser,initial_issues,offline):
             else:
                 message="配置和歌曲资料已保存。"
             return {"message":message,"rev":revision(root)}
-    with ThreadingHTTPServer(("127.0.0.1",port),Handler) as server:
+    with open_server(port,Handler) as server:
         url=f"http://127.0.0.1:{server.server_port}/"
         print(f"本地编辑器 {url}   按 Ctrl+C 退出",flush=True)
         if not no_browser:
